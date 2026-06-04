@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 关键：禁止发送 Referer，绕过百度图片防盗链 -->
+    <meta name="referrer" content="no-referrer">
+    <title>苏新皓 - 生日倒计时</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            /* 备用纯色背景 */
+            background: #0d0d22;
+        }
+
+        /* ====== 背景图片 — 使用 img 标签 + referrerpolicy ====== */
+        #bg-photo {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+            z-index: 0;
+            animation: bgPulse 8s ease-in-out infinite;
+            transform: scale(1.05);
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { filter: brightness(1) saturate(1); }
+            50%      { filter: brightness(1.08) saturate(1.15); }
+        }
+
+        /* 深色遮罩 */
+        .bg-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+            background: linear-gradient(
+                135deg,
+                rgba(10, 5, 20, 0.72) 0%,
+                rgba(20, 10, 40, 0.50) 30%,
+                rgba(15, 10, 30, 0.45) 50%,
+                rgba(20, 10, 40, 0.50) 70%,
+                rgba(10, 5, 20, 0.72) 100%
+            );
+            pointer-events: none;
+        }
+
+        /* 图片加载失败时的渐变背景 */
+        .bg-fallback {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2e 25%, #0d1b3e 50%, #1a0a2e 75%, #0a0a1a 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 20s ease infinite;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* 星星粒子 */
+        .stars {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--duration) ease-in-out infinite;
+            animation-delay: var(--delay);
+            opacity: 0;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.15; transform: scale(1); }
+            50% { opacity: 0.9; transform: scale(1.8); }
+        }
+
+        /* 光晕 */
+        .glow-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.10;
+            pointer-events: none;
+            z-index: 1;
+            animation: float 12s ease-in-out infinite;
+        }
+        .glow-orb:nth-child(1) {
+            width: 350px; height: 350px;
+            background: #ff6b9d;
+            top: -80px; right: -60px;
+        }
+        .glow-orb:nth-child(2) {
+            width: 300px; height: 300px;
+            background: #4a90d9;
+            bottom: -60px; left: -60px;
+            animation-delay: -4s;
+        }
+        .glow-orb:nth-child(3) {
+            width: 260px; height: 260px;
+            background: #c084fc;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            animation-delay: -8s;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33%      { transform: translate(25px, -25px) scale(1.08); }
+            66%      { transform: translate(-18px, 18px) scale(0.92); }
+        }
+
+        /* ====== 主容器 ====== */
+        .main-container {
+            position: relative;
+            z-index: 3;
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        /* 左上角 */
+        .birthday-corner {
+            position: fixed;
+            top: 30px; left: 40px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0, 0, 0, 0.50);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 16px 26px;
+            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+            transition: all 0.35s ease;
+        }
+
+        .birthday-corner:hover {
+            background: rgba(0, 0, 0, 0.60);
+            border-color: rgba(255, 255, 255, 0.25);
+            box-shadow: 0 12px 50px rgba(192, 132, 252, 0.25);
+            transform: translateY(-3px);
+        }
+
+        .birthday-icon { font-size: 30px; }
+        .birthday-info { display: flex; flex-direction: column; }
+        .birthday-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.55);
+            letter-spacing: 3px;
+        }
+        .birthday-date {
+            font-size: 24px; font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #ff6b9d, #e8a0bf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ====== 头像 ====== */
+        .profile-section { margin-bottom: 36px; }
+
+        .avatar-frame {
+            width: 170px; height: 170px;
+            border-radius: 50%;
+            margin: 0 auto 18px;
+            background: linear-gradient(135deg, #ff6b9d, #4a90d9, #c084fc);
+            padding: 3px;
+            animation: rotateBorder 4s linear infinite;
+            box-shadow: 0 0 70px rgba(192, 132, 252, 0.35);
+        }
+
+        @keyframes rotateBorder {
+            0%   { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        .avatar-inner {
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            background: rgba(10, 10, 30, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .avatar-inner img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .name-cn {
+            font-size: 50px; font-weight: 900;
+            letter-spacing: 10px;
+            background: linear-gradient(180deg, #ffffff 0%, #d0c8e8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+        .name-sub {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.45);
+            letter-spacing: 5px;
+        }
+
+        /* ====== 倒计时 ====== */
+        .countdown-title {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.55);
+            letter-spacing: 5px;
+            margin-bottom: 22px;
+        }
+
+        .countdown-container {
+            display: flex;
+            justify-content: center;
+            gap: 22px;
+            flex-wrap: wrap;
+        }
+
+        .countdown-item {
+            background: rgba(0, 0, 0, 0.50);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 24px;
+            padding: 30px 22px;
+            width: 135px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .countdown-item::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.7), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .countdown-item:hover {
+            transform: translateY(-10px);
+            background: rgba(0, 0, 0, 0.65);
+            border-color: rgba(192, 132, 252, 0.4);
+            box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5), 0 0 40px rgba(192, 132, 252, 0.2);
+        }
+        .countdown-item:hover::before { opacity: 1; }
+
+        .countdown-number {
+            font-size: 58px; font-weight: 900;
+            line-height: 1;
+            background: linear-gradient(180deg, #ffffff 0%, #b0a8d8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+            font-family: 'SF Mono', 'JetBrains Mono', 'Consolas', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .countdown-number.days {
+            background: linear-gradient(180deg, #ff6b9d 0%, #f0a0c0 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 68px;
+        }
+
+        .countdown-label {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.45);
+            letter-spacing: 4px;
+        }
+
+        /* ====== 目标日期 ====== */
+        .next-birthday {
+            margin-top: 44px;
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 3px;
+        }
+        .next-birthday-date {
+            background: linear-gradient(135deg, #ff6b9d, #e8a0bf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+        }
+
+        /* ====== 底部 ====== */
+        .footer {
+            position: fixed;
+            bottom: 28px; left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.25);
+            letter-spacing: 4px;
+        }
+
+        /* ====== 响应式 ====== */
+        @media (max-width: 768px) {
+            .birthday-corner {
+                position: relative;
+                top: auto; left: auto;
+                margin: 16px auto 28px;
+                display: inline-flex;
+            }
+            .name-cn { font-size: 36px; letter-spacing: 6px; }
+            .countdown-container { gap: 10px; }
+            .countdown-item {
+                width: 78px;
+                padding: 20px 8px;
+                border-radius: 16px;
+            }
+            .countdown-number { font-size: 30px; }
+            .countdown-number.days { font-size: 34px; }
+            .countdown-label { font-size: 10px; letter-spacing: 2px; }
+            .footer { position: relative; bottom: auto; margin-top: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 备用渐变背景（图片加载失败时显示） -->
+    <div class="bg-fallback"></div>
+
+    <!--
+      全屏背景照片 — 用 <img> + referrerpolicy="no-referrer"
+      绕过百度图片防盗链（百度检查 Referer 请求头）
+    -->
+    <img id="bg-photo"
+         src="https://bkimg.cdn.bcebos.com/pic/023b5bb5c9ea15ce36d36d11bf003af33a87e9502544"
+         referrerpolicy="no-referrer"
+         alt=""
+         onerror="switchBgSource(this)">
+
+    <div class="bg-overlay"></div>
+
+    <!-- 光晕 -->
+    <div class="glow-orb"></div>
+    <div class="glow-orb"></div>
+    <div class="glow-orb"></div>
+
+    <!-- 星星 -->
+    <div class="stars" id="stars"></div>
+
+    <!-- 左上角 — 出生日期 -->
+    <div class="birthday-corner">
+        <span class="birthday-icon">🎂</span>
+        <div class="birthday-info">
+            <span class="birthday-label">出生日期</span>
+            <span class="birthday-date">2007.01.12</span>
+        </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main-container">
+        <div class="profile-section">
+            <div class="avatar-frame">
+                <div class="avatar-inner">
+                    <img src="https://bkimg.cdn.bcebos.com/pic/023b5bb5c9ea15ce36d36d11bf003af33a87e9502544?x-bce-process=image/resize,m_fill,w_360,h_360"
+                         referrerpolicy="no-referrer"
+                         alt="苏新皓"
+                         onerror="this.parentElement.innerHTML='<span style=font-size:55px>🌟</span>';">
+                </div>
+            </div>
+            <h1 class="name-cn">苏新皓</h1>
+            <p class="name-sub">TOP登陆少年 · 时代峰峻</p>
+        </div>
+
+        <p class="countdown-title">距 离 下 一 次 生 日 还 有</p>
+        <div class="countdown-container">
+            <div class="countdown-item">
+                <div class="countdown-number days" id="days">00</div>
+                <div class="countdown-label">天</div>
+            </div>
+            <div class="countdown-item">
+                <div class="countdown-number" id="hours">00</div>
+                <div class="countdown-label">时</div>
+            </div>
+            <div class="countdown-item">
+                <div class="countdown-number" id="minutes">00</div>
+                <div class="countdown-label">分</div>
+            </div>
+            <div class="countdown-item">
+                <div class="countdown-number" id="seconds">00</div>
+                <div class="countdown-label">秒</div>
+            </div>
+        </div>
+
+        <p class="next-birthday">
+            目标日期：<span class="next-birthday-date" id="targetDate">2027年1月12日</span>
+        </p>
+    </div>
+
+    <div class="footer">北京时代峰峻文化艺术发展有限公司</div>
+
+    <script>
+        // ===== 多源图片回退链 =====
+        var BG_SOURCES = [
+            // 百度百科原图
+            'https://bkimg.cdn.bcebos.com/pic/023b5bb5c9ea15ce36d36d11bf003af33a87e9502544',
+            // B站视频封面（苏新皓直拍）
+            'https://i1.hdslb.com/bfs/archive/32726639587c274602dbeae81ca27008c96cc3cb.jpg',
+            'https://i0.hdslb.com/bfs/archive/c5d3ce645f7a1fe79dd5caa0120c2830cbe6f455.jpg'
+        ];
+        var bgTryIndex = 0;
+
+        window.switchBgSource = function(img) {
+            bgTryIndex++;
+            if (bgTryIndex < BG_SOURCES.length) {
+                img.src = BG_SOURCES[bgTryIndex];
+            } else {
+                // 所有图片都加载失败，隐藏 img，露出渐变背景
+                img.style.display = 'none';
+            }
+        };
+
+        // ===== 星星 =====
+        (function createStars() {
+            var c = document.getElementById('stars');
+            var f = document.createDocumentFragment();
+            for (var i = 0; i < 100; i++) {
+                var s = document.createElement('div');
+                s.className = 'star';
+                var size = Math.random() * 2.5 + 1;
+                s.style.width  = size + 'px';
+                s.style.height = size + 'px';
+                s.style.left   = Math.random() * 100 + '%';
+                s.style.top    = Math.random() * 100 + '%';
+                s.style.setProperty('--duration', (Math.random() * 3 + 2) + 's');
+                s.style.setProperty('--delay', Math.random() * 5 + 's');
+                f.appendChild(s);
+            }
+            c.appendChild(f);
+        })();
+
+        // ===== 倒计时 =====
+        function updateCountdown() {
+            var now = new Date();
+            var y = now.getFullYear();
+            var target = new Date(y, 0, 12); // 1月12日
+
+            if (now > target) target = new Date(y + 1, 0, 12);
+
+            var diff = target - now;
+            var days    = Math.floor(diff / 86400000);
+            var hours   = Math.floor((diff % 86400000) / 3600000);
+            var minutes = Math.floor((diff % 3600000) / 60000);
+            var seconds = Math.floor((diff % 60000) / 1000);
+
+            document.getElementById('days').textContent    = String(days).padStart(2, '0');
+            document.getElementById('hours').textContent   = String(hours).padStart(2, '0');
+            document.getElementById('minutes').textContent = String(minutes).padStart(2, '0');
+            document.getElementById('seconds').textContent = String(seconds).padStart(2, '0');
+
+            document.getElementById('targetDate').textContent =
+                target.getFullYear() + '年' +
+                String(target.getMonth() + 1).padStart(2, '0') + '月' +
+                String(target.getDate()).padStart(2, '0') + '日';
+        }
+
+        updateCountdown();
+        setInterval(updateCountdown, 1000);
+    </script>
+</body>
+</html>
